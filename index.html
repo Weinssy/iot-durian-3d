@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model 3D Irigasi Durian IoT - Kelompok 3</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314352a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23a5ad36'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f2cf6b'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="stage-shell">
+    <div id="viewport3d" class="viewport-3d" aria-label="Model 3D Sistem Irigasi Durian IoT"></div>
+    <div id="labelLayer" class="label-layer" hidden></div>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-plate">
+          <h1>Irigasi Durian IoT</h1>
+          <span class="brand-sub">Model 3D · Kelompok 3</span>
+        </div>
+        <div id="connStatus" class="conn-pill is-sim" role="status" aria-live="polite">
+          Simulasi lokal (Sugeno 3x3)
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="segmented" role="group" aria-label="Sumber data">
+          <button type="button" class="is-active" data-source="simulasi" aria-pressed="true">Simulasi lokal</button>
+          <button type="button" data-source="mqtt" aria-pressed="false">Live Wokwi MQTT</button>
+        </div>
+        <button id="btnToggleDrawer" type="button" class="drawer-toggle" aria-expanded="true" aria-controls="controlDrawer">
+          Tutup kontrol
+        </button>
+      </div>
+    </header>
+
+    <section class="bottom-dock" aria-label="Navigasi kamera dan inspektor komponen">
+      <article id="inspectorCard" class="inspector-card" hidden>
+        <div class="inspector-head">
+          <h2 id="inspectorTitle">Komponen</h2>
+          <button id="btnCloseInspector" type="button" class="icon-close" aria-label="Tutup inspektor">&times;</button>
+        </div>
+        <p id="inspectorPin" class="inspector-pin"></p>
+        <p id="inspectorDesc" class="inspector-desc"></p>
+        <p id="inspectorLive" class="inspector-live"></p>
+      </article>
+
+      <div class="segmented" role="group" aria-label="Sudut kamera 3D">
+        <button type="button" class="is-active" data-cam="utama">Utama</button>
+        <button type="button" data-cam="panel">Panel</button>
+        <button type="button" data-cam="dalam">Dalam box</button>
+        <button type="button" data-cam="sensor">Sensor</button>
+        <button type="button" data-cam="atas">Atas</button>
+      </div>
+
+      <div class="hint-caption">
+        Geser untuk putar 360°, scroll untuk zoom, klik komponen 3D untuk melihat pin GPIO.
+      </div>
+    </section>
+
+    <aside id="controlDrawer" class="control-drawer" aria-label="Panel telemetri dan kontrol">
+      <section class="drawer-section">
+        <h2>Telemetri & LCD 16x2</h2>
+        <div class="lcd-preview" aria-label="Tampilan LCD 16x2">
+          <div id="lcdLine0">T70% 29.0C pH6.0</div>
+          <div id="lcdLine1">Cukup lembap    </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-item">
+            <span class="metric-label">Kelembaban tanah</span>
+            <span id="valTanah" class="metric-value">70%</span>
+            <span class="metric-sub">Ideal 60-80%</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">pH tanah</span>
+            <span id="valPh" class="metric-value">6.00</span>
+            <span class="metric-sub">Ideal 5,5-6,5</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Suhu udara</span>
+            <span id="valSuhu" class="metric-value">29.0 °C</span>
+            <span class="metric-sub">Ideal 25-32 °C</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Kelembaban udara</span>
+            <span id="valLembab" class="metric-value">70%</span>
+            <span class="metric-sub">Sensor DHT22</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Keputusan fuzzy</span>
+            <span id="valFuzzy" class="metric-value">2.72 dtk</span>
+            <span class="metric-sub">Ambang 3,5 dtk</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Pompa irigasi</span>
+            <span id="valPompa" class="pump-status">Mati</span>
+            <span id="valPompaSub" class="metric-sub">Mode otomatis</span>
+          </div>
+        </div>
+
+        <div class="soil-bar-wrap">
+          <div class="soil-bar-head">
+            <span>Pita kelembaban tanah</span>
+            <span>Zona ideal 60-80%</span>
+          </div>
+          <div class="soil-bar-track">
+            <div class="soil-ideal-band" title="Rentang ideal 60-80%"></div>
+            <div id="soilBarFill" class="soil-bar-fill" style="width: 70%"></div>
+          </div>
+        </div>
+
+        <div id="phAlertBox" class="ph-alert" hidden></div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Kontrol pompa</h2>
+        <div class="pump-controls" role="group" aria-label="Perintah pompa">
+          <button id="btnManualOn" type="button">Manual ON</button>
+          <button id="btnManualOff" type="button">Manual OFF</button>
+          <button id="btnAuto" type="button" class="is-active">Otomatis</button>
+        </div>
+        <p id="cmdFeedback" class="helper-note">
+          Perintah mengikuti protokol persis sketch.ino (MANUAL_ON, MANUAL_OFF, OTOMATIS).
+        </p>
+      </section>
+
+      <section id="simControls" class="drawer-section">
+        <h2>Uji skenario lokal</h2>
+        <select id="scenarioSelect" class="select-field" aria-label="Pilih skenario pengujian">
+          <option value="ideal">1. Ideal (70%, 29 °C, pH 6,0) - tenang</option>
+          <option value="kering">2. Tanah kering (35%, 29 °C) - siram 12 dtk</option>
+          <option value="keringPanas">3. Kering + panas (35%, 35 °C) - siram 16 dtk</option>
+          <option value="siramSingkat">4. Siram singkat (62%, 29 °C) - siram 4 dtk</option>
+          <option value="phAsam">5. Alarm pH asam (pH 4,5) - LED + buzzer</option>
+          <option value="offlineLokal">6. Mode offline (jaringan putus, lokal tetap jalan)</option>
+          <option value="custom">Kustom (atur slider di bawah)</option>
+        </select>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="sliderTanah">Kelembaban tanah (GPIO34)</label>
+            <strong id="outTanah">70%</strong>
+          </div>
+          <input id="sliderTanah" type="range" min="0" max="100" step="1" value="70" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="sliderSuhu">Suhu udara DHT22 (GPIO4)</label>
+            <strong id="outSuhu">29.0 °C</strong>
+          </div>
+          <input id="sliderSuhu" type="range" min="20" max="40" step="0.5" value="29" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="sliderLembab">Kelembaban udara DHT22</label>
+            <strong id="outLembab">70%</strong>
+          </div>
+          <input id="sliderLembab" type="range" min="30" max="95" step="1" value="70" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="sliderPh">pH tanah (GPIO35)</label>
+            <strong id="outPh">6.00</strong>
+          </div>
+          <input id="sliderPh" type="range" min="3" max="9" step="0.1" value="6.0" />
+        </div>
+
+        <label class="toggle-item">
+          <span>Simulasikan koneksi putus (offline)</span>
+          <input id="chkSimOffline" type="checkbox" />
+        </label>
+
+        <p id="scenarioNote" class="helper-note">
+          Tanah 70%, suhu 29 C -> fuzzy 2,72 dtk (&lt; 3,5 dtk), pompa tetap mati.
+        </p>
+      </section>
+
+      <section id="mqttInfoBox" class="drawer-section" hidden>
+        <h2>Koneksi Live Wokwi MQTT</h2>
+        <div class="mqtt-meta">
+          <div>Broker: <code id="mqttBrokerUrl">ws://broker.hivemq.com:8000/mqtt</code></div>
+          <div>Topik data: <code>iot-durian-k3-2027-a7f3/data</code></div>
+          <div>Topik perintah: <code>iot-durian-k3-2027-a7f3/perintah</code></div>
+        </div>
+        <div class="mqtt-actions">
+          <button id="btnReconnectMqtt" type="button" class="primary-btn">Sambung ulang</button>
+          <a class="text-link" href="https://wokwi.com/projects/483911036313418753" target="_blank" rel="noopener noreferrer">
+            Buka proyek Wokwi
+          </a>
+        </div>
+        <p class="helper-note">
+          Jalankan simulasi Wokwi agar data ESP32 masuk tiap 1 detik. Otomatis memakai wss://8884 jika diakses lewat HTTPS (seperti GitHub Pages) dan ws://8000 jika lokal.
+        </p>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Tampilan 3D & audio</h2>
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <span>Buka pintu panel (lihat ESP32 & relay)</span>
+            <input id="chkDoor" type="checkbox" />
+          </label>
+          <label class="toggle-item">
+            <span>Tampilkan label komponen 3D</span>
+            <input id="chkLabels" type="checkbox" />
+          </label>
+          <label class="toggle-item">
+            <span>Aktifkan bunyi buzzer pH (500 ms)</span>
+            <input id="chkAudio" type="checkbox" />
+          </label>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <details class="fuzzy-details">
+          <summary>Matriks Fuzzy Sugeno 3x3</summary>
+          <table class="fuzzy-table">
+            <thead>
+              <tr>
+                <th>Tanah \ Suhu</th>
+                <th>Sejuk <span class="mu-val" id="muSuhu-0">0.00</span></th>
+                <th>Hangat <span class="mu-val" id="muSuhu-1">0.00</span></th>
+                <th>Panas <span class="mu-val" id="muSuhu-2">0.00</span></th>
+              </tr>
+            </thead>
+            <tbody id="fuzzyMatrixBody"></tbody>
+          </table>
+          <p id="fuzzySummary" class="helper-note"></p>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <script defer src="./dist/app.bundle.js"></script>
+</body>
+</html>
